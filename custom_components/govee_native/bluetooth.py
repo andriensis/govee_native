@@ -17,6 +17,7 @@ from bleak_retry_connector import BleakClientWithServiceCache, establish_connect
 from .h6199 import WRITE_UUID, NOTIFY_UUID, frame, valid_frame
 from .native_protocol import BLE_MODELS
 from .ble_crypto import async_establish_session, async_supports_encryption
+from .ble_crypto_v1 import V1_MODELS, async_establish_v1_session  # LOCAL PATCH: H70A1
 
 _LOGGER = logging.getLogger(__name__)
 MAC = re.compile(r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\Z")
@@ -78,6 +79,8 @@ class GoveeBluetooth:
                     self._connections[address] = client
                     if await async_supports_encryption(client):
                         self._sessions[address] = await async_establish_session(client, WRITE_UUID, NOTIFY_UUID)
+                    elif device.sku.upper() in V1_MODELS:
+                        self._sessions[address] = await async_establish_v1_session(client, WRITE_UUID, NOTIFY_UUID)
                     elif device.sku.upper() == "H1270":
                         raise ValueError("H1270 requires an encrypted connection")
                     else:
