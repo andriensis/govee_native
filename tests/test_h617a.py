@@ -19,3 +19,19 @@ def test_h617a_gets_local_controls():
         device.validate(kind, instance, value)
         [data] = control_frames(device, kind, instance, value)
         assert valid_frame(data) and data.hex().startswith(head)
+
+
+def test_h617a_scenes_send_valid_frames():
+    device = make_device()
+    device.sku = "H617A"
+    device.capabilities.clear()
+    device.scene_labels.clear()
+    add_model_capabilities(device)
+    assert len(device.scene_labels) > 50
+    for scene in device.scene_labels.values():
+        device.validate(scene["type"], scene["instance"], scene["value"])
+        frames = control_frames(device, scene["type"], scene["instance"], scene["value"])
+        assert all(valid_frame(f) for f in frames)
+        assert frames[-1].hex().startswith("330504")
+        if len(frames) > 1:
+            assert frames[0].hex().startswith("a30001") and frames[-2].hex().startswith("a3ff")

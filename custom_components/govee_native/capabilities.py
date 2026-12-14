@@ -6,7 +6,8 @@ physical segment count; overrides are used only for the named models.
 """
 from __future__ import annotations
 
-from .const import COLOR, ON_OFF, PROPERTY, RANGE, SEGMENT, TOGGLE
+from .const import COLOR, ON_OFF, PROPERTY, RANGE, SCENE, SEGMENT, TOGGLE
+from .h617a_scenes import H617A_SCENES
 
 SEGMENT_COUNTS = {"H7075": 3, "H7076": 4, "H7026": 16, "H1232": 16}
 MASKED_RING_MODELS = {"H1232", "H1252"}
@@ -94,6 +95,11 @@ def add_model_capabilities(device) -> None:
         ):
             device.capabilities.setdefault((kind, instance),
                 {"type": kind, "instance": instance, "parameters": parameters})
+        device.capabilities.setdefault((SCENE, "lightScene"), {"type": SCENE, "instance": "lightScene",
+            "parameters": {"dataType": "ENUM", "options": [
+                {"name": name, "value": code} for name, (code, _) in H617A_SCENES.items()]}})
+        for name, (code, _) in H617A_SCENES.items():
+            device.scene_labels.setdefault(f"Scene: {name}", {"type": SCENE, "instance": "lightScene", "value": code})
     if sku == "H5086":
         for name in ("voltage", "current", "power", "energyToday", "powerFactor", "onTime"):
             prop(name)

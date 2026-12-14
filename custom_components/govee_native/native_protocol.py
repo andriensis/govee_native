@@ -9,6 +9,7 @@ Maintained in the andriensis/govee_native fork on top of upstream releases.
 from .const import COLOR, ON_OFF, RANGE, SEGMENT, TOGGLE
 from .h6199 import control_frames as h6199_frames, frame
 from .capabilities import MASKED_RING_MODELS
+from .h617a_scenes import H617A_SCENES
 
 BLE_MODELS = {"H6199", "H1270", "H70A1", "H617A"}
 
@@ -70,6 +71,11 @@ def control_frames(device, kind, instance, value):
             return [frame(0x33, 5, 0x15, 1, value >> 16 & 255, value >> 8 & 255, value & 255,
                           0, 0, 0, 0, 0, 0xFF, 0x7F)]
     if device.sku.upper() == "H617A":
+        if instance == "lightScene":
+            for code, frames in H617A_SCENES.values():
+                if code == value:
+                    return [bytes.fromhex(f) for f in frames]
+            return None
         if kind == ON_OFF and instance == "powerSwitch":
             return [frame(0x33, 1, int(bool(value)))]
         if kind == RANGE and instance == "brightness":
