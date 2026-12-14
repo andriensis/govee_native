@@ -10,7 +10,11 @@ from .const import COLOR, ON_OFF, RANGE, SEGMENT, TOGGLE
 from .h6199 import control_frames as h6199_frames, frame
 from .capabilities import MASKED_RING_MODELS
 
-BLE_MODELS = {"H6199", "H1270", "H70A1"}
+BLE_MODELS = {"H6199", "H1270", "H70A1", "H617A"}
+
+# LOCAL PATCH: H617A (Bluetooth-only RGBIC strip), power/brightness/colour.
+# If brightness 100% looks dim, the strip wants 0..255: set this to 255.
+H617A_BRIGHTNESS_MAX = 100
 
 # H70A1 Outdoor Strip Light Pro: 15 colour segments plus warm/cool white LEDs.
 # Uses the generic Govee 0x33 frame family (same as H1270), 2-byte segment mask.
@@ -62,6 +66,15 @@ def control_frames(device, kind, instance, value):
             return [frame(0x33, 1, int(bool(value)))]
         if kind == RANGE and instance == "brightness":
             return [frame(0x33, 4, round(value * 255 / 100))]
+        if kind == COLOR and instance == "colorRgb":
+            return [frame(0x33, 5, 0x15, 1, value >> 16 & 255, value >> 8 & 255, value & 255,
+                          0, 0, 0, 0, 0, 0xFF, 0x7F)]
+    if device.sku.upper() == "H617A":
+        if kind == ON_OFF and instance == "powerSwitch":
+            return [frame(0x33, 1, int(bool(value)))]
+        if kind == RANGE and instance == "brightness":
+            level = max(1, min(100, round(value)))
+            return [frame(0x33, 4, round(level * H617A_BRIGHTNESS_MAX / 100))]
         if kind == COLOR and instance == "colorRgb":
             return [frame(0x33, 5, 0x15, 1, value >> 16 & 255, value >> 8 & 255, value & 255,
                           0, 0, 0, 0, 0, 0xFF, 0x7F)]

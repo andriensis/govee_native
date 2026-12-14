@@ -6,7 +6,7 @@ physical segment count; overrides are used only for the named models.
 """
 from __future__ import annotations
 
-from .const import COLOR, ON_OFF, PROPERTY, SEGMENT, TOGGLE
+from .const import COLOR, ON_OFF, PROPERTY, RANGE, SEGMENT, TOGGLE
 
 SEGMENT_COUNTS = {"H7075": 3, "H7076": 4, "H7026": 16, "H1232": 16}
 MASKED_RING_MODELS = {"H1232", "H1252"}
@@ -85,6 +85,15 @@ def add_model_capabilities(device) -> None:
     if sku == "H7073" and device.app_data.get("topic"):
         device.capabilities.setdefault((COLOR, "colorRgb"), {"type": COLOR, "instance": "colorRgb",
             "parameters": {"dataType": "INTEGER", "range": {"min": 0, "max": 0xFFFFFF}}})
+    # LOCAL PATCH: the H617A has no Wi-Fi, so neither Govee cloud describes it.
+    if sku == "H617A":
+        for kind, instance, parameters in (
+            (ON_OFF, "powerSwitch", {"dataType": "ENUM", "options": [{"name": "Off", "value": 0}, {"name": "On", "value": 1}]}),
+            (RANGE, "brightness", {"dataType": "INTEGER", "range": {"min": 0, "max": 100}}),
+            (COLOR, "colorRgb", {"dataType": "INTEGER", "range": {"min": 0, "max": 0xFFFFFF}}),
+        ):
+            device.capabilities.setdefault((kind, instance),
+                {"type": kind, "instance": instance, "parameters": parameters})
     if sku == "H5086":
         for name in ("voltage", "current", "power", "energyToday", "powerFactor", "onTime"):
             prop(name)
