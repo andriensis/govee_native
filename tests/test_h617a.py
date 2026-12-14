@@ -35,3 +35,39 @@ def test_h617a_scenes_send_valid_frames():
         assert frames[-1].hex().startswith("330504")
         if len(frames) > 1:
             assert frames[0].hex().startswith("a30001") and frames[-2].hex().startswith("a3ff")
+
+
+async def test_h617a_keepalive_holds_link_and_commands_work_without_advertisement():
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, patch
+    from custom_components.govee_native import bluetooth as module
+    from custom_components.govee_native.h6199 import frame
+
+    class Client:
+        is_connected = True
+        services = SimpleNamespace(get_characteristic=lambda uuid: SimpleNamespace(properties=["write"]))
+        write_gatt_char = AsyncMock()
+        disconnect = AsyncMock()
+
+    client = Client()
+    device = SimpleNamespace(device_id="id", sku="H617A", name="strip", app_data={})
+    hass = SimpleNamespace(async_create_background_task=lambda coro, name: asyncio.create_task(coro))
+    ble = module.GoveeBluetooth(hass, {"id": "AA:BB:CC:DD:EE:FF"})
+    with patch.object(module.bluetooth, "async_address_present", return_value=True) as present, \
+         patch.object(module.bluetooth, "async_ble_device_from_address", return_value=object()) as lookup, \
+         patch.object(module, "async_supports_encryption", new_callable=AsyncMock, return_value=False), \
+         patch.object(module, "establish_connection", new_callable=AsyncMock, return_value=client) as connect, \
+         patch.object(module, "KEEPALIVE_SECONDS", 0.01):
+        ble.start_keepalive([device])
+        await asyncio.sleep(0.2)
+        assert client.write_gatt_char.await_count > 2
+        # Connected strips stop advertising; commands must still go out.
+        present.return_value = False
+        lookup.return_value = None
+        assert ble.available(device)
+        assert await ble.async_write(device, [frame(0x33, 1, 1)])
+        connect.assert_awaited_once()
+        await ble.async_stop()
+        client.disconnect.assert_awaited_once()
+    assert not ble._keepers

@@ -76,6 +76,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except Exception as exc:
         raise ConfigEntryNotReady(f"Govee device discovery failed: {type(exc).__name__}") from exc
     hass.data.setdefault(DOMAIN,{})[entry.entry_id]=coordinator
+    if coordinator.ble:
+        coordinator.ble.start_keepalive(coordinator.devices.values())
     # Real APK account push and native device MQTT writes.
     if coordinator.app and not coordinator.app_unavailable and entry.options.get(CONF_APP_MQTT,True):
         try:
